@@ -33,6 +33,7 @@ The Rust Directory resolves provider eligibility and routes; it does not execute
 tasks. Its assigned cases formed part of the original six-component, four-target
 campaign in the [consolidated qualification report](https://github.com/RobLe3/iicp-qualification/blob/2741222c39e9b6574ac758287a52e662f47819d5/reports/FINAL-QUALIFICATION-SUMMARY.md). The campaign results apply to that frozen
 candidate, not to the later 0.1.17 development source.
+For changes after the frozen campaign, see the [September–November engineering report](https://github.com/RobLe3/iicp-qualification/blob/main/reports/QUALITY-PROGRESS-2026-09-TO-2026-11.md).
 
 In development source, registry lookup and deregistration now distinguish a
 failed persistence operation from a successful lookup that found no node.
