@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Document development-only registry failure handling and literal schema-default checks alongside the existing concurrency evidence and operator-preview limits.
+
 - Prepare maintained TLS, trust-store, async and transport dependency pins with stronger source security floors. Existing feature, protocol and authority boundaries are unchanged; no publication or new qualification credit is granted.
 
 

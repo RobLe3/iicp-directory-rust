@@ -27,6 +27,30 @@ PHP/Laravel remains the production seed today; Rust is the intended long-term
 maintained flavor and must pass the same REACH/live conformance probes before
 it can own production traffic.
 
+## Engineering status — 30 November 2026
+
+The Rust Directory resolves provider eligibility and routes; it does not execute
+tasks. Its assigned cases formed part of the original six-component, four-target
+campaign in the [consolidated qualification report](https://github.com/RobLe3/iicp-qualification/blob/2741222c39e9b6574ac758287a52e662f47819d5/reports/FINAL-QUALIFICATION-SUMMARY.md). The campaign results apply to that frozen
+candidate, not to the later 0.1.17 development source.
+For changes after the frozen campaign, see the [September–November engineering report](https://github.com/RobLe3/iicp-qualification/blob/main/reports/QUALITY-PROGRESS-2026-09-TO-2026-11.md).
+
+In development source, registry lookup and deregistration now distinguish a
+failed persistence operation from a successful lookup that found no node.
+For example, deregistration returns a redacted server error for a storage
+failure rather than reporting the node as absent. Schema checks preserve literal
+character defaults: `active`, `ACTIVE` and `active ` are different values.
+The [schema tests](src/schema.rs) separately cover equivalent timestamp forms
+and disposable MySQL metadata.
+
+The [parity evidence](PARITY.md) distinguishes matching route shapes from
+transactional behavior, including row-locked event-chain appends, credit
+concurrency and registration rollback. The [dependency policy](scripts/check_dependency_policy.py)
+checks the maintained TLS and async dependency floors alongside the lockfile;
+these source updates do not change the transport contract. Rust remains an
+operator preview. Persistent production-equivalent REACH evidence, rollback
+evidence and explicit approval are still required before any Genesis cutover.
+
 ## What is covered now
 
 - `/api/v1/stats`, `/api/v1/discover`, `/api/v1/bootstrap`, `/api/v1/node/{id}` and `/api/v1/me`
