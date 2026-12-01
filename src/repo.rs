@@ -377,9 +377,9 @@ pub trait NodeRepository: Send + Sync {
     /// The handler derives estimated/min/max credits + nodes_quoted from this list.
     async fn quote_multipliers(&self, intent: &str, min_reputation: f64) -> Vec<f64>;
 
-    /// Maybe allocate free credits (6h gate, iicp-dir §6.5).
+    /// Maybe allocate free credits (6h gate, iicp-dir §3.10).
     /// Two-tier gate: per node_id AND per source IP (RT-02b, #380).
-    /// Awards FREE_CREDIT_AMOUNT (100) if both gates pass.
+    /// Awards five credits if both gates pass.
     /// Returns the amount awarded (0 if either gate blocks).
     async fn maybe_allocate_free_credits(&self, node_id: &str, ip: &str) -> f64;
 
@@ -1689,7 +1689,7 @@ impl NodeRepository for InMemoryRepo {
     async fn maybe_allocate_free_credits(&self, node_id: &str, _ip: &str) -> f64 {
         let guard = self.records.lock().unwrap();
         if guard.iter().any(|r| r.node.node_id == node_id) {
-            100.0
+            5.0
         } else {
             0.0
         }
@@ -2332,6 +2332,21 @@ fn now_ms() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn local_free_credit_amount_matches_directory_contract() {
+        let repo = InMemoryRepo::new(vec![rec("present", 0.9, true, 0.5, &[])]);
+        assert_eq!(
+            repo.maybe_allocate_free_credits("present", "192.0.2.1")
+                .await,
+            5.0
+        );
+        assert_eq!(
+            repo.maybe_allocate_free_credits("absent", "192.0.2.1")
+                .await,
+            0.0
+        );
+    }
 
     // #442: appending signed events produces a seq-monotonic log whose every signature
     // verifies — i.e. a Rust directory can emit a log a replica (PHP or Rust) can consume.
