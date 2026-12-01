@@ -4180,7 +4180,7 @@ impl NodeRepository for MySqlRepo {
     /// 2. Per-source-IP gate on credit_ip_gates.last_allocation_at (6h window).
     /// Both checks and writes are atomic within a single transaction.
     async fn maybe_allocate_free_credits(&self, node_id: &str, ip: &str) -> f64 {
-        const FREE_AMOUNT: f64 = 100.0;
+        const FREE_AMOUNT: f64 = 5.0;
         let Ok(mut tx) = self.pool.begin().await else {
             return 0.0;
         };
@@ -4303,6 +4303,53 @@ mod tests {
 
     fn s(vals: &[f64]) -> Vec<(f64,)> {
         vals.iter().map(|&v| (v,)).collect()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an empty disposable loopback MySQL database in IICP_TEST_DATABASE_URL"]
+    async fn free_allocation_awards_five_once_per_node_and_ip() {
+        let url = std::env::var("IICP_TEST_DATABASE_URL").expect("disposable MySQL URL");
+        require_loopback_disposable_database(&url);
+        let pool = init_pool(&url).await.unwrap();
+        crate::schema::ensure_schema(&pool).await.unwrap();
+        for id in ["mc13-first", "mc13-peer"] {
+            sqlx::query("INSERT INTO nodes (id, endpoint, region, node_token_hash, max_concurrent, tokens_per_min, credit_balance) VALUES (?, ?, 'test', 'x', 1, 1, 0)")
+                .bind(id).bind(format!("https://{id}.invalid")).execute(&pool).await.unwrap();
+        }
+        let repo = MySqlRepo::new(pool.clone());
+        let (first, duplicate) = tokio::join!(
+            repo.maybe_allocate_free_credits("mc13-first", "192.0.2.31"),
+            repo.maybe_allocate_free_credits("mc13-first", "192.0.2.31"),
+        );
+        assert!((first == 5.0 && duplicate == 0.0) || (first == 0.0 && duplicate == 5.0));
+        assert_eq!(
+            repo.maybe_allocate_free_credits("mc13-first", "192.0.2.32")
+                .await,
+            0.0
+        );
+        assert_eq!(
+            repo.maybe_allocate_free_credits("mc13-peer", "192.0.2.31")
+                .await,
+            0.0
+        );
+        assert_eq!(
+            repo.maybe_allocate_free_credits("mc13-peer", "192.0.2.32")
+                .await,
+            5.0
+        );
+        for id in ["mc13-first", "mc13-peer"] {
+            let balances: (f64,f64) = sqlx::query_as("SELECT CAST(c.balance AS DOUBLE), CAST(n.credit_balance AS DOUBLE) FROM credits c JOIN nodes n ON c.node_id=n.id WHERE n.id=? AND c.free_credit_last_allocation_at IS NOT NULL AND n.free_credit_last_allocation_at IS NOT NULL")
+                .bind(id).fetch_one(&pool).await.unwrap();
+            assert_eq!(balances, (5.0, 5.0));
+            let amounts: Vec<f64> = sqlx::query_scalar("SELECT CAST(amount AS DOUBLE) FROM credit_transactions WHERE node_id=? AND reason='free_allocation' AND type='credit'")
+                .bind(id).fetch_all(&pool).await.unwrap();
+            assert_eq!(amounts, vec![5.0]);
+        }
+        for ip in ["192.0.2.31", "192.0.2.32"] {
+            let count:i64=sqlx::query_scalar("SELECT CAST(allocation_count AS SIGNED) FROM credit_ip_gates WHERE ip_address=? AND last_allocation_at IS NOT NULL")
+                .bind(ip).fetch_one(&pool).await.unwrap();
+            assert_eq!(count, 1);
+        }
     }
 
     #[tokio::test]
